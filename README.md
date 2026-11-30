@@ -32,6 +32,31 @@ Die `.command` enthält bereits Python 3, PyUSB, libusb, ffmpeg, adb, den Sender
 - Aus dem Repository: `git clone` und `Goggles-3-Stream.command` im Ordner doppelklicken. Hier liegen Einstellungen und Code direkt im Ordner.
 - Die Komplettdatei wird gebaut mit `bash scripts/build_macos_bundle.sh` (PyInstaller + lokal in `work/macos-tools/` bereitgestellte Binärdateien). Details in [docs/MACOS.md](docs/MACOS.md). Es wird kein USB-Treiber ausgetauscht.
 
+## Einzelnes Spielfenster streamen
+
+`Goggles-3-Spielfenster.command` aus dem geklonten Repository starten und das
+gewünschte Fenster in der macOS-Fensterauswahl auswählen. Der Starter nimmt nur
+dieses Fenster auf und gibt die Bilder direkt von ScreenCaptureKit an Apples
+H.264-Hardware-Encoder weiter. Der Videostream wird in Full HD übertragen.
+Zum Beenden **Ctrl+C** im Terminal drücken.
+
+Voraussetzungen sind macOS 14 oder neuer, Python 3, die Xcode Command Line Tools
+mit `swiftc` und ein bereits laufender Eyepiece-Empfänger, der auf
+`127.0.0.1:42420` erreichbar ist. Die Swift-Hilfsdatei liegt im gleichen Ordner
+wie der Starter und wird beim Start kompiliert. Für diesen Aufnahmepfad
+wird FFmpeg nicht benötigt.
+
+```sh
+./Goggles-3-Spielfenster.command
+./Goggles-3-Spielfenster.command --fps 90 --mbit 20
+```
+
+Standard sind 60 fps und 20 Mbit/s. Verfügbare FPS-Ziele sind 60, 70 und 90,
+die Bitrate kann mit `--mbit` zwischen 1 und 60 Mbit/s eingestellt werden.
+Die tatsächliche Bildrate hängt von Spiel und Mac ab. `--diagnose` zeigt
+zusätzliche Messwerte zu Aufnahme, Kodierung und Versand. Die Diagnose ist
+standardmässig deaktiviert.
+
 ## Einstellungen
 
 `Goggles-3-Einstellungen.txt`:

@@ -1,3 +1,4 @@
+# Modified for Goggles 3 macOS Sender on 2026-11-30. See NOTICE.
 """eyepiece-pc: stream a desktop (Windows or macOS) into DJI Goggles 3.
 
 Screen capture -> H.264 1080p -> Annex-B access units -> Eyepiece protocol over TCP
@@ -23,6 +24,7 @@ Usage:
 Part of Shramko Goggles Link (AGPL-3.0-or-later).
 """
 import argparse
+from collections import deque
 from copy import copy
 import os
 import re
@@ -53,7 +55,7 @@ ENCODERS = (['libx264', 'h264_videotoolbox'] if MACOS else
             ['h264_nvenc', 'h264_amf', 'h264_qsv', 'libx264'])
 ENCODER_NAMES = {'h264_videotoolbox': 'Apple VideoToolbox', 'h264_nvenc': 'NVIDIA', 'h264_amf': 'AMD',
                  'h264_qsv': 'Intel', 'libx264': 'processor (x264)'}
-CAPTURES = ['avfoundation'] if MACOS else ['ddagrab', 'gdigrab']
+CAPTURES = ['avfoundation', 'screencapturekit', 'nativewindow'] if MACOS else ['ddagrab', 'gdigrab']
 CAPTURE_IDLE_SECONDS = 10
 AVFOUNDATION_FPS = [70, 60, 30]
 SOFTWARE_FPS = 60          # x264 on the processor: 60 frames per second is what most PCs keep up with
@@ -131,6 +133,12 @@ def _encoder_args(encoder, fps, mbit, keyframe_s):
     raise ValueError('unknown encoder %r' % encoder)
 
 
+def capture_size(capture):
+    if capture == 'screencapturekit' and os.environ.get('SHRAMKO_WINDOW_720P') == '1':
+        return 1280, 720
+    return WIDTH, HEIGHT
+
+
 def encoder_command(ffmpeg, source, fps, mbit, display, keyframe_s, frames=0,
                     encoder='h264_nvenc', capture='ddagrab', out='pipe:1', fps_overlay=None):
     """Full ffmpeg command: grab the screen, fit it into 1920x1080, encode, write raw H.264."""
@@ -142,12 +150,20 @@ def encoder_command(ffmpeg, source, fps, mbit, display, keyframe_s, frames=0,
                 '-vf', 'format=nv12']
     elif capture == 'gdigrab':
         cmd += ['-f', 'gdigrab', '-framerate', str(fps), '-draw_mouse', '1', '-i', 'desktop', '-vf', fit]
+    elif capture == 'screencapturekit':
+        width, height = capture_size(capture)
+        cmd += ['-f', 'rawvideo', '-pixel_format', 'nv12', '-video_size', f'{width}x{height}',
+                '-framerate', str(fps), '-i', 'pipe:0',
+                '-vf', fit if (width, height) != (WIDTH, HEIGHT) else 'format=nv12']
     elif capture == 'avfoundation':
         # `display` is already the AVFoundation video-device index of a screen
         # (see avfoundation_screen_index); index 0 is usually the camera.
         # Screen Recording permission must be granted to the terminal / app.
+        # Keep the encoder's constant picture cadence without filling gaps in
+        # AVFoundation timestamps with duplicate frames after a capture stall.
+        capture_clock = f'settb=expr=1/{fps},setpts=N'
         cmd += ['-f', 'avfoundation', '-framerate', str(fps), '-capture_cursor', '1',
-                '-pixel_format', 'nv12', '-i', '%d:none' % display, '-vf', fit]
+                '-pixel_format', 'nv12', '-i', '%d:none' % display, '-vf', fit + ',' + capture_clock]
     else:
         cmd += ['-f', 'lavfi', '-i', 'ddagrab=output_idx=%d:framerate=%d:draw_mouse=1' % (display, fps),
                 '-vf', 'hwdownload,format=bgra,' + fit]
@@ -166,16 +182,40 @@ def encoder_command(ffmpeg, source, fps, mbit, display, keyframe_s, frames=0,
     return cmd + ['-f', 'h264', out]
 
 
+def start_window_capture(capture, fps):
+    if capture != 'screencapturekit':
+        return None
+    helper = os.environ.get('SHRAMKO_WINDOW_CAPTURE')
+    if not helper:
+        raise OSError('Set SHRAMKO_WINDOW_CAPTURE to the compiled window capture helper')
+    _, height = capture_size(capture)
+    return subprocess.Popen([helper, str(fps), f'{height}p'], stdout=subprocess.PIPE)
+
+
+def stop_window_capture(proc):
+    if proc is not None:
+        proc.stdout.close()
+        proc.kill()
+        proc.wait()
+
+
 def probe(ffmpeg, source, capture, encoder, fps, display):
     """Encode a few real frames with this grabber + encoder. Returns (ok, last error lines)."""
     cmd = encoder_command(ffmpeg, source, fps, 20, display, 1, frames=6, encoder=encoder, capture=capture,
                           out='null')
+    if capture == 'screencapturekit':
+        cmd[1:1] = ['-abort_on', 'empty_output']
+    capture_proc = None
     try:
-        r = subprocess.run(cmd, capture_output=True, timeout=25, creationflags=NO_WINDOW)
+        capture_proc = start_window_capture(capture, fps)
+        r = subprocess.run(cmd, stdin=capture_proc.stdout if capture_proc else None,
+                           capture_output=True, timeout=25, creationflags=NO_WINDOW)
     except subprocess.TimeoutExpired:
         return False, 'no frames within 25 s'
     except OSError as e:
         return False, str(e)
+    finally:
+        stop_window_capture(capture_proc)
     err = (r.stderr or b'').decode('utf-8', 'replace').strip()
     return r.returncode == 0, ' | '.join(err.splitlines()[-3:])
 
@@ -232,7 +272,7 @@ def working_pipelines(ffmpeg, source, display, want_encoder=None, want_capture=N
                       log=print):
     """Yield (capture, encoder, fps) triples that really produce frames, best first."""
     encoders = [want_encoder] if want_encoder else ENCODERS
-    captures = [want_capture] if want_capture else CAPTURES
+    captures = [want_capture] if want_capture else CAPTURES[:1] if MACOS else CAPTURES
     if source == 'test':
         captures = ['test']
     capture_ok = False
@@ -289,6 +329,10 @@ def reader_loop(sock, stats, opentrack, stop, on_log):
                 stats['shown'] += 1
                 stats['dropped'] = fr['dropped']
                 stats['decode_us'] = fr['decode_us']
+                if stats.get('timing_enabled'):
+                    elapsed_us = int(time.monotonic() * 1e6) - fr['pts']
+                    if 0 <= elapsed_us < 10_000_000:
+                        stats['last_ack'] = (elapsed_us, fr['queue_depth'])
             elif mtype == ep.EP_INFO:
                 stats['info'] = ep.parse_info(payload)
             elif mtype == ep.EP_LOG:
@@ -318,6 +362,11 @@ def session(args, ffmpeg, capture, encoder, fps):
     stop = threading.Event()
     result = dict(reason='ended', shown=0, sent=0, seconds=0.0, err='')
     proc = None
+    capture_proc = None
+    timing_enabled = capture == 'nativewindow' and os.environ.get('SHRAMKO_NATIVE_TIMING') == '1'
+    stats['timing_enabled'] = timing_enabled
+    native_stderr = None
+    native_errors = deque(maxlen=12)
     overlay_dir = None
     overlay = None
     try:
@@ -325,8 +374,11 @@ def session(args, ffmpeg, capture, encoder, fps):
             overlay_dir = tempfile.TemporaryDirectory(prefix='goggles-fps-', dir='/tmp')
             overlay = Path(overlay_dir.name) / 'fps.txt'
             overlay.write_text('-- fps', encoding='ascii')
-        cmd = encoder_command(ffmpeg, args.source, fps, args.mbit, args.display, args.keyframe_seconds,
-                              frames=args.frames, encoder=encoder, capture=capture, fps_overlay=overlay)
+        if capture == 'nativewindow':
+            cmd = [os.environ['SHRAMKO_NATIVE_CAPTURE'], str(fps), str(args.mbit), str(args.frames)]
+        else:
+            cmd = encoder_command(ffmpeg, args.source, fps, args.mbit, args.display, args.keyframe_seconds,
+                                  frames=args.frames, encoder=encoder, capture=capture, fps_overlay=overlay)
         sock.sendall(ep.stream_msg(WIDTH, HEIGHT, fps))
         if args.headtrack:
             sock.sendall(ep.ctrl_msg(ep.EP_OP_HEADTRACK, 1))
@@ -334,27 +386,50 @@ def session(args, ffmpeg, capture, encoder, fps):
         t = threading.Thread(target=reader_loop, args=(sock, stats, opentrack, stop, args.on_goggles_log),
                              daemon=True)
         t.start()
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0,
+        capture_proc = start_window_capture(capture, fps)
+        proc = subprocess.Popen(cmd, stdin=capture_proc.stdout if capture_proc else None,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0,
                                 creationflags=NO_WINDOW)
+        if timing_enabled:
+            def drain_native_stderr():
+                for raw in proc.stderr:
+                    line = raw.decode('utf-8', 'replace').rstrip()
+                    if line.startswith('[timing] '):
+                        args.on_stats(line)
+                    else:
+                        native_errors.append(line)
+
+            native_stderr = threading.Thread(target=drain_native_stderr, daemon=True)
+            native_stderr.start()
         splitter = AccessUnitSplitter()
         t0 = time.monotonic()
         last = t0
         last_shown = 0
+        last_sent = 0
+        last_frame_at = None
+        frame_gaps_ms = []
         confirmed = False
         last_display_progress = t0
         displayed = 0
+        choosing_window = capture == 'nativewindow' and os.environ.get('SHRAMKO_NATIVE_PICK_WINDOW') == '1'
         while not stop.is_set():
-            if capture == 'avfoundation' and not select.select(
-                    [proc.stdout], [], [], CAPTURE_IDLE_SECONDS)[0]:
+            idle_timeout = 90 if choosing_window else CAPTURE_IDLE_SECONDS
+            if capture in ('avfoundation', 'screencapturekit', 'nativewindow') and not select.select(
+                    [proc.stdout], [], [], idle_timeout)[0]:
                 result['reason'] = 'capture_stalled'
-                result['err'] = 'AVFoundation produced no video data for %d s' % CAPTURE_IDLE_SECONDS
+                result['err'] = '%s produced no video data for %d s' % (capture, idle_timeout)
                 break
+            choosing_window = False
             chunk = proc.stdout.read(1 << 16)
             if not chunk:
                 break
             for au in splitter.feed(chunk):
                 key = is_idr(au)
-                sock.sendall(ep.video_msg(au, int(time.monotonic() * 1e6), key))
+                frame_at = time.monotonic()
+                if timing_enabled and last_frame_at is not None:
+                    frame_gaps_ms.append((frame_at - last_frame_at) * 1000)
+                last_frame_at = frame_at
+                sock.sendall(ep.video_msg(au, int(frame_at * 1e6), key))
                 stats['sent'] += 1
                 stats['keys'] += key
                 stats['bytes'] += len(au)
@@ -380,11 +455,21 @@ def session(args, ffmpeg, capture, encoder, fps):
                     update.write_text(f'{(shown - last_shown) / dt:.0f} fps', encoding='ascii')
                     update.replace(overlay)
                     last_shown = shown
-                line = ("send %5.1f fps avg | %5.1f Mbit/s | keys %d | shown %d dropped %d decode %dus"
-                        % (stats['sent'] / max(now - t0, 1e-6), stats['bytes'] * 8 / dt / 1e6, stats['keys'],
+                line = ("send %5.1f fps | %5.1f Mbit/s | keys %d | shown %d dropped %d decode %dus"
+                        % ((stats['sent'] - last_sent) / dt, stats['bytes'] * 8 / dt / 1e6, stats['keys'],
                            stats['shown'], stats['dropped'], stats['decode_us']))
+                ack = stats.get('last_ack')
+                if timing_enabled and ack:
+                    elapsed_us, queue_depth = ack
+                    line += ' | send->ack %.1f ms | receiver queue %d' % (elapsed_us / 1000, queue_depth)
+                if frame_gaps_ms:
+                    longest_gap = max(frame_gaps_ms)
+                    long_gaps = sum(gap >= 25 for gap in frame_gaps_ms)
+                    line += ' | longest send gap %.1f ms | gaps >=25 ms: %d' % (longest_gap, long_gaps)
+                    frame_gaps_ms.clear()
                 args.on_stats(line)
                 stats['bytes'] = 0
+                last_sent = stats['sent']
                 last = now
     except OSError as e:
         stats['lost'] = True
@@ -392,12 +477,25 @@ def session(args, ffmpeg, capture, encoder, fps):
     finally:
         result['seconds'] = time.monotonic() - (locals().get('t0') or time.monotonic())
         if proc is not None:
-            proc.kill()
+            if capture == 'nativewindow' and result['reason'] == 'ended':
+                try:
+                    proc.wait(timeout=0.25)
+                except subprocess.TimeoutExpired:
+                    pass
+            if proc.poll() is None:
+                proc.kill()
             try:
-                result['err'] = (result['err'] + ' ' +
-                                 proc.stderr.read().decode('utf-8', 'replace').strip()[-800:]).strip()
+                if native_stderr is not None:
+                    native_stderr.join(timeout=1)
+                    error_tail = '\n'.join(list(native_errors))[-800:]
+                else:
+                    error_tail = proc.stderr.read().decode('utf-8', 'replace').strip()[-800:]
+                result['err'] = (result['err'] + ' ' + error_tail).strip()
             except OSError:
                 pass
+            if capture == 'nativewindow' and proc.poll() == 130:
+                result['reason'] = 'cancelled'
+        stop_window_capture(capture_proc)
         if overlay_dir is not None:
             overlay_dir.cleanup()
         stop.set()
@@ -407,22 +505,32 @@ def session(args, ffmpeg, capture, encoder, fps):
             pass
     result['shown'], result['sent'] = stats['shown'], stats['sent']
     result['goggles_log'] = stats['goggles_log'][-12:]
-    if stats['lost'] and result['reason'] not in ('blind', 'display_stalled'):
+    if stats['lost'] and result['reason'] not in ('blind', 'display_stalled', 'cancelled'):
         result['reason'] = 'lost'
     return result
 
 
 def run(args, log=print):
     """Keep the picture in the goggles: pick a working pipeline, restart it when capture stops."""
-    ffmpeg = find_ffmpeg(args.ffmpeg)
+    if args.capture == 'nativewindow':
+        if not os.environ.get('SHRAMKO_NATIVE_CAPTURE'):
+            raise StreamError('SHRAMKO_NATIVE_CAPTURE must point to the native capture helper')
+        if args.source != 'desktop' or getattr(args, 'fps_overlay', False):
+            raise StreamError('nativewindow supports desktop streaming without the FPS overlay')
+        ffmpeg = None
+    else:
+        ffmpeg = find_ffmpeg(args.ffmpeg)
     if MACOS and args.source != 'test' and (not args.capture or args.capture == 'avfoundation'):
         requested = args.display
         args = copy(args)
         args.display = avfoundation_screen_index(ffmpeg, requested)
         log('Screen %d -> AVFoundation video device %d.' % (requested, args.display))
     log('Choosing how to grab and encode the screen on this computer...')
-    pipelines = working_pipelines(ffmpeg, args.source, args.display, args.encoder, args.capture,
-                                  fps_requested=args.fps, log=log)
+    if args.capture == 'nativewindow':
+        pipelines = [('nativewindow', 'h264_videotoolbox', args.fps or 60)]
+    else:
+        pipelines = working_pipelines(ffmpeg, args.source, args.display, args.encoder, args.capture,
+                                      fps_requested=args.fps, log=log)
     total = dict(sent=0, shown=0, sessions=0)
     tried = []
     last_capture_error = ''
@@ -435,7 +543,12 @@ def run(args, log=print):
             total['sent'] += r['sent']
             total['shown'] += r['shown']
             total['sessions'] += 1
+            if r['reason'] == 'cancelled':
+                log('Fensterauswahl abgebrochen.')
+                return total
             if args.frames:
+                if capture == 'nativewindow' and not r['shown']:
+                    raise StreamError('Native window test displayed no frames (%s)' % (r['err'] or r['reason']))
                 return total
             if r['reason'] == 'lost':
                 raise GogglesLost('the goggles stopped answering (%s)' % (r['err'][:200] or 'connection closed'))

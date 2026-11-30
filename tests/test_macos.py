@@ -133,7 +133,7 @@ class SenderTests(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == 'darwin', 'macOS only')
     def test_mac_defaults(self):
-        self.assertEqual(eyepiece_pc.CAPTURES, ['avfoundation'])
+        self.assertEqual(eyepiece_pc.CAPTURES, ['avfoundation', 'screencapturekit', 'nativewindow'])
         self.assertEqual(eyepiece_pc.ENCODERS[0], 'libx264')  # verified path first
         self.assertIn('h264_videotoolbox', eyepiece_pc.ENCODERS)
 
