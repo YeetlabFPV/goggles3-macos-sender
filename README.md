@@ -1,69 +1,69 @@
-# Goggles 3 macOS Sender — Komplettstarter
+# Goggles 3 macOS Sender — one-file starter
 
-Überträgt ein ausgewähltes Mac-Fenster (oder den ganzen Bildschirm) in Full HD (1920 × 1080) an **DJI Goggles 3**. Die Komplettdatei richtet alles selbst ein: USB-Erkennung, temporärer Service-Modus, Installation des Eyepiece-Empfängers in der Brille, ADB-Portweiterleitung und Bildstream. Der Empfänger-Pfad ist Codex' neue Fensteraufnahme mit ScreenCaptureKit und Apples H.264-Hardware-Encoder.
+Streams a selected Mac window (or the whole desktop) in Full HD (1920 × 1080) to **DJI Goggles 3**. The single file sets up everything by itself: USB detection, temporary service mode, installation of the Eyepiece receiver on the goggles, ADB port forwarding and the video stream. The receive path is Codex' new window capture with ScreenCaptureKit and Apple's H.264 hardware encoder.
 
-## Die Datei zum Versenden
+## The file to share
 
-**`outputs/Goggles-3-Stream-Komplett.zip` (~28 MB)** herunterladen, entpacken und `Goggles-3-Stream-Komplett.command` doppelklicken. Das ZIP ist wichtig: ein direkter Browser-Download der `.command` verliert oft das Ausführungsrecht (`chmod +x <Datei>` hilft dann).
+Download **`outputs/Goggles-3-Stream-Komplett.zip` (~28 MB)**, unzip it and double-click `Goggles-3-Stream-Komplett.command`. Use the ZIP: a direct browser download of a `.command` often loses its executable bit (`chmod +x <file>` fixes that if it happens).
 
-Enthalten ist **alles**, was Freunde brauchen — keine Installation, kein Homebrew, kein sudo, kein Xcode:
+Everything a friend needs is included — no installation, no Homebrew, no sudo, no Xcode:
 
-- Python 3 mit PyUSB und libusb
-- `adb` und FFmpeg (nur für den Bildschirm-Modus)
-- die vorkompilierte native Fensteraufnahme (ScreenCaptureKit + VideoToolbox)
-- Sender-Code und die Empfänger-Binärdateien für die Brille
+- Python 3 with PyUSB and libusb
+- `adb` and FFmpeg (only needed for desktop mode)
+- the precompiled native window capture helper (ScreenCaptureKit + VideoToolbox)
+- the sender code and the receiver binaries for the goggles
 
-Beim ersten Start entpackt sich die Datei nach `~/Library/Application Support/Goggles3Komplett/app`. **Die Einstellungsdatei liegt direkt neben der Startdatei** und bleibt beim Aktualisieren erhalten.
+On first launch the file unpacks itself to `~/Library/Application Support/Goggles3Komplett/app`. **The settings file sits right next to the starter** and is kept when the starter is updated.
 
-Voraussetzungen auf dem Mac: **Apple Silicon**, macOS 14 oder neuer für den Fenster-Modus (macOS 12+ für den Bildschirm-Modus) und einmalig die Berechtigung **Bildschirmaufnahme** für das Terminal. Bei Quarantäne: Rechtsklick → Öffnen oder `xattr -d com.apple.quarantine <Datei>`.
+Requirements on the Mac: **Apple Silicon**, macOS 14 or newer for window mode (macOS 12+ for desktop mode), and the one-time **Screen Recording** permission for the terminal. If macOS quarantines the file: right-click → Open, or run `xattr -d com.apple.quarantine <file>`.
 
 ```sh
-./Goggles-3-Stream-Komplett.command --selfcheck   # alles drin? USB, Empfänger, Helfer
+./Goggles-3-Stream-Komplett.command --selfcheck   # everything included? USB, receiver, helper
 ./Goggles-3-Stream-Komplett.command --version
 ```
 
-Zum Beenden: **Ctrl+C** im Terminalfenster. Die Brille bleibt nach dem Beenden im Service-Modus; nach dem Ausschalten ist der Root wieder weg.
+To stop: press **Ctrl+C** in the terminal window. The goggles stay in service mode until they are switched off.
 
-## Einstellungen
+## Settings
 
-`Goggles-3-Einstellungen.txt` neben der Startdatei:
+`Goggles-3-Einstellungen.txt` next to the starter:
 
-| Wert | Bedeutung |
+| Key | Meaning |
 | --- | --- |
-| `MODUS` | `fenster` = ausgewähltes Fenster (Standard, Codex' neuer Pfad); `bildschirm` = ganzer Mac-Bildschirm |
-| `FPS` | 30, 50, 60, 70 oder 90 (Standard 90) |
-| `MBIT` | Bitrate 1–60 Mbit/s (Standard 30) |
-| `SHOW_FPS` | 1 = gemessene Empfänger-FPS unten links im Bild, 0 = aus (Standard 0) |
+| `MODUS` | `fenster` = selected window (default, Codex' working path); `bildschirm` = whole Mac desktop |
+| `FPS` | 30, 50, 60, 70 or 90 (default 90) |
+| `MBIT` | Bitrate 1–60 Mbit/s (default 30) |
+| `SHOW_FPS` | 1 = show measured receiver FPS in the bottom-left corner, 0 = off (default 0) |
 
-Nach Ändern die Startdatei neu starten. Im Fenster-Modus erscheint nach dem Start die macOS-Fensterauswahl — dort das Spielfenster anklicken.
+Restart the starter after changing settings. In window mode macOS shows a window picker after launch — click the window you want to stream.
 
-## Fehlersuche
+## Troubleshooting
 
-- **Brille nicht sichtbar:** Datenkabel prüfen. Die Brille muss mit angeschlossenem Kabel neu gestartet werden, wenn sie vor dem Einstecken schon an war.
-- **`READY` erscheint nicht:** `--selfcheck` ausführen; Bildschirmaufnahme-Berechtigung für das Terminal prüfen und das Terminal danach neu starten.
-- **Port 42420 fehlt:** Der Starter richtet die Weiterleitung selbst ein. Falls manuell nötig (nur bei einem ADB-Gerät): `adb -d forward --no-rebind tcp:42420 tcp:42420`, mit `adb forward --list` prüfen. Bei mehreren Geräten `-s SERIAL` verwenden.
-- **Graues Bild:** `SHOW_FPS=1` setzen. Laufen die eingeblendeten Zahlen weiter, kommt das Bild an; dann Modus/Fenster prüfen.
+- **Goggles not detected:** check the data cable. If the goggles were already on before the cable was plugged in, restart them with the cable connected.
+- **`READY` does not appear:** run `--selfcheck`, check the Screen Recording permission for the terminal and restart the terminal afterwards.
+- **Port 42420 missing:** the starter sets up forwarding itself. If it has to be done manually (only one ADB device): `adb -d forward --no-rebind tcp:42420 tcp:42420`, check with `adb forward --list`. With several devices, use `-s SERIAL`.
+- **Grey picture:** set `SHOW_FPS=1`. If the numbers keep increasing, the stream arrives; then check the mode/window selection.
 
-## Nur der Sender aus dem Repository
+## Sender only
 
-Wer bereits einen laufenden Empfänger auf `127.0.0.1:42420` hat, kann auch nur [Goggles-3-Spielfenster.command](Goggles-3-Spielfenster.command) aus dem Repository nutzen. Sie kompiliert [Goggles-3-Native-Aufnahme.swift](Goggles-3-Native-Aufnahme.swift) beim Start (Xcode Command Line Tools nötig) und braucht kein FFmpeg.
+If a receiver is already running on `127.0.0.1:42420`, the repository starter [Goggles-3-Spielfenster.command](Goggles-3-Spielfenster.command) can be used on its own. It compiles [Goggles-3-Native-Aufnahme.swift](Goggles-3-Native-Aufnahme.swift) at launch (Xcode Command Line Tools required) and does not need FFmpeg.
 
 ```sh
 ./Goggles-3-Spielfenster.command --fps 90 --mbit 20 --show-fps
 ```
 
-| Parameter | Funktion |
+| Option | Meaning |
 | --- | --- |
-| `--fps 60\|70\|90` | Zielbildrate. Standard ist 60 fps. |
-| `--mbit 1–60` | Zielbitrate in Mbit/s. Standard ist 20. |
-| `--show-fps` | Empfänger-FPS unten links einblenden. Standardmässig aus. |
-| `--diagnose` | Zusätzliche Messwerte für Aufnahme, Kodierung und Versand. |
-| `--help` | Verfügbare Parameter anzeigen. |
+| `--fps 60\|70\|90` | Target frame rate. Default is 60 fps. |
+| `--mbit 1–60` | Target average bitrate in Mbit/s. Default is 20. |
+| `--show-fps` | Show the measured receiver FPS in the bottom-left corner. Off by default. |
+| `--diagnose` | Print extra capture, encoding and send measurements. Off by default. |
+| `--help` | Show available options. |
 
-Die Komplettdatei wird gebaut mit `bash scripts/build_macos_bundle.sh` (PyInstaller; ffmpeg, adb und libusb liegen lokal in `work/macos-tools/`). Der Goggles-Empfänger stammt aus [goggles-mods/dist](goggles-mods/dist) und wurde aus den Quellen gebaut.
+Build the one-file bundle with `bash scripts/build_macos_bundle.sh` (PyInstaller; `ffmpeg`, `adb` and `libusb` are placed in `work/macos-tools/` locally). The goggles receiver comes from [goggles-mods/dist](goggles-mods/dist) and was built from the sources.
 
-## Credits und Lizenz
+## Credits and license
 
-Basiert auf [Shramko Goggles Link](https://github.com/AndriiShramko/shramko-goggles-link) von Andrii Shramko. Veröffentlicht unter [GNU AGPL v3 oder neuer](LICENSE). Die Hinweise zu Urhebern, Drittprojekten und Zitierung stehen in [NOTICE](NOTICE), [THIRD_PARTY.md](THIRD_PARTY.md) und [UPSTREAM-CITATION.cff](UPSTREAM-CITATION.cff).
+Based on [Shramko Goggles Link](https://github.com/AndriiShramko/shramko-goggles-link) by Andrii Shramko. Published under [GNU AGPL v3 or later](LICENSE). Author attributions, third-party projects and citation details are in [NOTICE](NOTICE), [THIRD_PARTY.md](THIRD_PARTY.md) and [UPSTREAM-CITATION.cff](UPSTREAM-CITATION.cff).
 
-Experimentelle Software. Nutzung auf eigene Gefahr und ohne Gewährleistung. Siehe Abschnitte 15 und 16 der Lizenz. Dieses Projekt ist unabhängig von DJI.
+Experimental software. Use at your own risk and without warranty. See sections 15 and 16 of the license. This project is independent of DJI.
