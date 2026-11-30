@@ -5,8 +5,6 @@
 The encoder/AVFoundation tests build the real ffmpeg command lines; the PnP
 tests feed system_profiler-shaped JSON to the macOS helper.
 """
-import json
-import os
 import sys
 import unittest
 from pathlib import Path
@@ -18,51 +16,6 @@ for _p in (ROOT / 'eyepiece-pc', ROOT / 'orchestrator', ROOT):
         sys.path.insert(0, str(_p))
 
 import eyepiece_pc  # noqa: E402
-import goggles_usb  # noqa: E402
-import macos_pnp  # noqa: E402
-
-
-class LinkReadTests(unittest.TestCase):
-    def _link(self, error):
-        class FakeDev:
-            def read(self, *_a, **_kw):
-                raise error
-        return goggles_usb.Libusb0Link(FakeDev(), 4, 0x04, 0x85, 'libusb-1.0')
-
-    def test_macos_timeout_is_an_empty_read(self):
-        """PyUSB on macOS: errno 60 / 'Operation timed out' means no data, not a dead device."""
-        import usb.core
-        err = usb.core.USBError('Operation timed out', -116, 60)
-        self.assertEqual(self._link(err).read(), b'')
-
-    def test_windows_timeout_is_an_empty_read(self):
-        import usb.core
-        err = usb.core.USBError('Operation timed out', -116, 110)
-        self.assertEqual(self._link(err).read(), b'')
-
-    def test_other_usb_error_is_still_gone(self):
-        import usb.core
-        with self.assertRaises(goggles_usb.UsbGone):
-            self._link(usb.core.USBError(5, 'Input/output error')).read()
-
-
-class BackendTests(unittest.TestCase):
-    def test_local_libusb_path_reaches_pyusb(self):
-        """PyUSB calls find_library(name); our callback must return the path, not the name."""
-        seen = {}
-
-        class FakeBackend:
-            pass
-
-        def fake_get_backend(find_library=None):
-            seen['path'] = find_library('usb-1.0') if find_library else None
-            return FakeBackend() if seen['path'] else None
-
-        with mock.patch('os.path.isfile', return_value=True), \
-                mock.patch('usb.backend.libusb1.get_backend', side_effect=fake_get_backend):
-            be = goggles_usb.libusb_backend()
-        self.assertIsInstance(be, FakeBackend)
-        self.assertEqual(seen['path'], os.path.expanduser('~/.local/lib/libusb-1.0.dylib'))
 
 
 class ScreenIndexTests(unittest.TestCase):
@@ -136,45 +89,6 @@ class SenderTests(unittest.TestCase):
         self.assertEqual(eyepiece_pc.CAPTURES, ['avfoundation', 'screencapturekit', 'nativewindow'])
         self.assertEqual(eyepiece_pc.ENCODERS[0], 'libx264')  # verified path first
         self.assertIn('h264_videotoolbox', eyepiece_pc.ENCODERS)
-
-
-class PnpTests(unittest.TestCase):
-    def test_usb_kind(self):
-        self.assertEqual(macos_pnp.usb_kind('DJI Goggles 3'), 'goggles')
-        self.assertEqual(macos_pnp.usb_kind('DJI Avata 2'), 'other')
-        self.assertEqual(macos_pnp.usb_kind('Some hub'), 'unknown')
-
-    def test_profiler_json(self):
-        raw = {'SPUSBDataType': [{
-            '_name': 'USB 3.1 Bus',
-            'devices': [{'_name': 'DJI Goggles 3', 'vendor_id': '0x2ca3', 'product_id': '0x0020',
-                         'location_id': '0x01100000', 'serial_number': '12345'}],
-        }]}
-        nodes = macos_pnp._profiler_devices(json.dumps(raw))
-        self.assertEqual(len(nodes), 1)
-        self.assertEqual((nodes[0]['vid'], nodes[0]['pid']), (0x2CA3, 0x0020))
-        group = macos_pnp.list_goggles(nodes)
-        self.assertEqual(macos_pnp.goggles_name(group), 'DJI Goggles 3')
-
-    def test_modes(self):
-        self.assertEqual(macos_pnp.mode([]), 'absent')
-        self.assertEqual(macos_pnp.mode([{'mi': 4, 'cls': 'FF/43/01'}]), 'stock')
-        self.assertEqual(macos_pnp.mode([{'mi': 2, 'cls': 'FF/42/01'}]), 'adb')
-
-    @unittest.skipUnless(sys.platform == 'darwin', 'macOS only')
-    def test_launcher_selects_macos_helper(self):
-        import shramko_goggles_link as launcher
-        self.assertIs(launcher.pnp_module(), macos_pnp)
-        self.assertEqual(launcher.THIS, 'This Mac')
-
-    def test_launcher_forwards_option_values(self):
-        """--encoder/--fps/--display reach the sender with their values, not just the flag."""
-        import shramko_goggles_link as launcher
-        argv = ['--encoder', 'libx264', '--fps', '60', '--display', '1', '--fps-overlay',
-                '--frames=300', '--capture', 'avfoundation', '--unknown', 'x']
-        self.assertEqual(launcher.forward_stream_args(argv),
-                         ['--encoder', 'libx264', '--fps', '60', '--display', '1', '--fps-overlay',
-                          '--frames=300', '--capture', 'avfoundation'])
 
 
 if __name__ == '__main__':

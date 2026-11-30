@@ -1,4 +1,5 @@
 import AppKit
+import CoreImage
 import CoreMedia
 import CoreVideo
 import Foundation
@@ -36,9 +37,63 @@ struct FrameTiming {
     }
 }
 
+final class FPSOverlay {
+    private let url: URL
+    private let context = CIContext()
+    private let colorSpace = CGColorSpaceCreateDeviceRGB()
+    private var pool: CVPixelBufferPool?
+    private var cachedLabel: CIImage?
+    private var labelText = ""
+    private var nextUpdate = 0.0
+
+    init(path: String) {
+        url = URL(fileURLWithPath: path)
+        let attributes: [CFString: Any] = [
+            kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey: 1920,
+            kCVPixelBufferHeightKey: 1080,
+            kCVPixelBufferIOSurfacePropertiesKey: [:] as [String: Any],
+        ]
+        CVPixelBufferPoolCreate(nil, nil, attributes as CFDictionary, &pool)
+    }
+
+    func apply(to source: CVPixelBuffer) -> CVPixelBuffer {
+        let now = ProcessInfo.processInfo.systemUptime
+        if now >= nextUpdate {
+            nextUpdate = now + 1
+            if let text = try? String(contentsOf: url, encoding: .ascii), text != labelText {
+                labelText = text
+                let attributed = NSAttributedString(string: text, attributes: [
+                    .font: NSFont.monospacedDigitSystemFont(ofSize: 22, weight: .medium),
+                    .foregroundColor: NSColor.white,
+                ])
+                if let glyphs = CIFilter(name: "CIAttributedTextImageGenerator",
+                                         parameters: ["inputText": attributed])?.outputImage {
+                    let extent = glyphs.extent
+                    let box = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 0.55))
+                        .cropped(to: extent.insetBy(dx: -6, dy: -4))
+                    cachedLabel = glyphs.composited(over: box)
+                        .transformed(by: CGAffineTransform(translationX: 24 - extent.minX,
+                                                          y: 20 - extent.minY))
+                }
+            }
+        }
+        guard let cachedLabel, let pool else { return source }
+        var destination: CVPixelBuffer?
+        let status = CVPixelBufferPoolCreatePixelBufferWithAuxAttributes(
+            nil, pool, [kCVPixelBufferPoolAllocationThresholdKey: 3] as CFDictionary, &destination)
+        guard status == kCVReturnSuccess, let destination else { return source }
+        let background = CIImage(cvPixelBuffer: source)
+        context.render(cachedLabel.composited(over: background), to: destination,
+                       bounds: background.extent, colorSpace: colorSpace)
+        return destination
+    }
+}
+
 final class NativeEncoder: NSObject, SCStreamOutput, SCStreamDelegate {
     private let capacity = DispatchSemaphore(value: 2)
     private let limit: Int
+    private let overlay: FPSOverlay?
     private var emitted = 0
     private var session: VTCompressionSession!
     private let timingEnabled = ProcessInfo.processInfo.environment["SHRAMKO_NATIVE_TIMING"] == "1"
@@ -49,8 +104,9 @@ final class NativeEncoder: NSObject, SCStreamOutput, SCStreamDelegate {
     private var maxEncodeTime = 0.0
     private var lastReport = ProcessInfo.processInfo.systemUptime
 
-    init(fps: Int32, bitrate: Int, limit: Int) throws {
+    init(fps: Int32, bitrate: Int, limit: Int, overlay: FPSOverlay?) throws {
         self.limit = limit
+        self.overlay = overlay
         super.init()
         var created: VTCompressionSession?
         let specification = [kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: true] as CFDictionary
@@ -104,7 +160,7 @@ final class NativeEncoder: NSObject, SCStreamOutput, SCStreamDelegate {
         guard canEncode else { return }
 
         let status = VTCompressionSessionEncodeFrame(
-            session, imageBuffer: pixels, presentationTimeStamp: sample.presentationTimeStamp,
+            session, imageBuffer: overlay?.apply(to: pixels) ?? pixels, presentationTimeStamp: sample.presentationTimeStamp,
             duration: .invalid, frameProperties: nil, infoFlagsOut: nil
         ) { [self] status, _, compressed in
             defer { capacity.signal() }
@@ -272,11 +328,13 @@ final class WindowPicker: NSObject, SCContentSharingPickerObserver {
             config.height = 1080
             config.minimumFrameInterval = CMTime(value: 1, timescale: fps)
             config.queueDepth = 3
-            config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+            let overlay = ProcessInfo.processInfo.environment["SHRAMKO_NATIVE_FPS_FILE"].map(FPSOverlay.init(path:))
+            config.pixelFormat = overlay == nil
+                ? kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange : kCVPixelFormatType_32BGRA
             config.showsCursor = false
             let bitrate = Int(CommandLine.arguments.dropFirst(2).first ?? "") ?? 20
             let limit = Int(CommandLine.arguments.dropFirst(3).first ?? "") ?? 0
-            let output = try NativeEncoder(fps: fps, bitrate: bitrate, limit: limit)
+            let output = try NativeEncoder(fps: fps, bitrate: bitrate, limit: limit, overlay: overlay)
             let stream = SCStream(filter: filter,
                                   configuration: config, delegate: output)
             try stream.addStreamOutput(output, type: .screen, sampleHandlerQueue: DispatchQueue(label: "game-capture"))

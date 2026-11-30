@@ -387,7 +387,10 @@ def session(args, ffmpeg, capture, encoder, fps):
                              daemon=True)
         t.start()
         capture_proc = start_window_capture(capture, fps)
-        proc = subprocess.Popen(cmd, stdin=capture_proc.stdout if capture_proc else None,
+        encoder_env = None
+        if capture == 'nativewindow' and overlay is not None:
+            encoder_env = dict(os.environ, SHRAMKO_NATIVE_FPS_FILE=str(overlay))
+        proc = subprocess.Popen(cmd, stdin=capture_proc.stdout if capture_proc else None, env=encoder_env,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0,
                                 creationflags=NO_WINDOW)
         if timing_enabled:
@@ -515,8 +518,8 @@ def run(args, log=print):
     if args.capture == 'nativewindow':
         if not os.environ.get('SHRAMKO_NATIVE_CAPTURE'):
             raise StreamError('SHRAMKO_NATIVE_CAPTURE must point to the native capture helper')
-        if args.source != 'desktop' or getattr(args, 'fps_overlay', False):
-            raise StreamError('nativewindow supports desktop streaming without the FPS overlay')
+        if args.source != 'desktop':
+            raise StreamError('nativewindow supports desktop streaming only')
         ffmpeg = None
     else:
         ffmpeg = find_ffmpeg(args.ffmpeg)

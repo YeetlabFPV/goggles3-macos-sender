@@ -46,3 +46,7 @@ Modified 2026-11-30: macOS capture, encoder and recovery, desktop loopback test,
 70 fps defaults and optional receiver FPS overlay, plus start and settings files.
 The preceding notice is preserved from the upstream project. This distribution
 contains the sender source and no goggles-side software or FFmpeg binaries.
+
+The current repository distributes the macOS sender and its native window capture
+source. The preceding upstream notice describes upstream components and history.
+The sender expects an already running Eyepiece receiver.

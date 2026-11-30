@@ -4,9 +4,15 @@ set -eu
 source_dir="${0:A:h}"
 fps=60
 mbit=20
+show_fps=0
 unset SHRAMKO_NATIVE_TIMING
 while (( $# )); do
   case "${1:l}" in
+    --help|-h)
+      print 'Goggles-3-Spielfenster.command [--fps 60|70|90] [--mbit 1-60] [--show-fps] [--diagnose]'
+      print 'Standard: 60 fps, 20 Mbit/s. --show-fps zeigt die Empfänger-FPS unten links.'
+      exit 0 ;;
+    --show-fps) show_fps=1; shift; continue ;;
     --diagnose) export SHRAMKO_NATIVE_TIMING=1; shift; continue ;;
     --fps)
       case "${2:-}" in
@@ -37,4 +43,8 @@ export SHRAMKO_NATIVE_CAPTURE="$build_dir/native-capture"
 
 print "Wähle dein Spielfenster in der macOS-Fensterauswahl. Ziel: $fps fps bei $mbit Mbit/s."
 print 'Zum Beenden Ctrl+C drücken.'
-python3 -Bu "$sender" --source desktop --capture nativewindow --fps "$fps" --mbit "$mbit" --opentrack-port 0
+args=(--source desktop --capture nativewindow --fps "$fps" --mbit "$mbit" --opentrack-port 0)
+if (( show_fps )); then
+  args+=(--fps-overlay)
+fi
+python3 -Bu "$sender" "${args[@]}"
