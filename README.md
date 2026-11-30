@@ -13,6 +13,21 @@ Edit `Goggles-3-Einstellungen.txt` and restart the sender to change the overlay.
 
 For an offline test, run `python3 eyepiece-pc/selftest.py --source test --frames 120 --fps 60`. This uses a local test receiver and does not need the goggles.
 
+## Troubleshooting: Eyepiece port 42420 is unreachable
+
+If the goggles are connected and the Eyepiece receiver is already running, the Mac-side ADB forwarding rule may be missing. With Android SDK Platform-Tools on PATH, run `adb devices -l` and check that the goggles are listed with status `device`.
+
+If the goggles are the only USB ADB device, restore the forwarding rule:
+
+```sh
+adb -d forward --no-rebind tcp:42420 tcp:42420
+adb forward --list
+```
+
+If several USB ADB devices are connected, replace `-d` with `-s SERIAL` using the serial of the goggles from `adb devices -l`. The list should show a rule mapping `tcp:42420` to `tcp:42420` for the goggles. Reopen `Goggles-3-Stream.command` after restoring it.
+
+This rule connects the Mac to an existing receiver. It does not start the receiver. If the goggles do not appear in ADB, or the rule exists but the sender still cannot connect, check whether the receiver is running.
+
 ## Attribution and licence
 
 Based on **Shramko Goggles Link** by **Andrii Shramko**. Please cite the upstream project as described in its citation metadata. The pinned source, contributor credits and third-party licensing information are in [NOTICE](NOTICE), [THIRD_PARTY.md](THIRD_PARTY.md) and [UPSTREAM-CITATION.cff](UPSTREAM-CITATION.cff). The sender is distributed under [GNU AGPL v3.0 or later](LICENSE), with the original notices preserved. FFmpeg runs as a separate program.
