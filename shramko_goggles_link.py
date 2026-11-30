@@ -651,6 +651,19 @@ def forward_stream_args(argv):
     return out
 
 
+def stream_args_for(argv):
+    """Launcher defaults plus the user's forwarded sender options.
+
+    The native window path deliberately uses the same arguments as Codex'
+    Goggles-3-Spielfenster.command; the desktop path keeps head tracking.
+    """
+    extra = forward_stream_args(argv)
+    args = ['--source', 'desktop']
+    if 'nativewindow' not in extra:
+        args += ['--keyframe-seconds', '1', '--headtrack', '--quiet']
+    return args + extra
+
+
 def main():
     argv = sys.argv[1:]
     if argv[:1] == ['--bind-winusb']:
@@ -685,8 +698,7 @@ def main():
             pass
     log_only(environment_report())
     adb = deploy.Adb(deploy.find_adb())
-    stream_args = ['--source', 'desktop', '--keyframe-seconds', '1', '--headtrack', '--quiet']
-    stream_args += forward_stream_args(argv)
+    stream_args = stream_args_for(argv)
     if 'nativewindow' in stream_args:
         # Interactive one-file start: let macOS show the window picker. Tests
         # can still set SHRAMKO_NATIVE_PICK_WINDOW=0 themselves.

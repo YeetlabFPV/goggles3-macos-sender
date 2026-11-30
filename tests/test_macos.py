@@ -93,6 +93,16 @@ class SenderTests(unittest.TestCase):
                          ['--capture', 'nativewindow', '--fps', '90', '--opentrack-port', '0',
                           '--fps-overlay'])
 
+    def test_native_window_args_match_codex_window_starter(self):
+        """No headtrack/keyframe/quiet in the native window path."""
+        import shramko_goggles_link as launcher
+        argv = ['--capture', 'nativewindow', '--fps', '60', '--mbit', '20', '--opentrack-port', '0']
+        self.assertEqual(launcher.stream_args_for(argv),
+                         ['--source', 'desktop'] + argv)
+        desktop = launcher.stream_args_for(['--capture', 'avfoundation'])
+        self.assertIn('--headtrack', desktop)
+        self.assertIn('--keyframe-seconds', desktop)
+
     @unittest.skipUnless(sys.platform == 'darwin', 'macOS only')
     def test_mac_defaults(self):
         self.assertEqual(eyepiece_pc.CAPTURES, ['avfoundation', 'screencapturekit', 'nativewindow'])
