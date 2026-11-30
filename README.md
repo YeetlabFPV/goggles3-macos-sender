@@ -1,6 +1,6 @@
 # Goggles 3 macOS Sender
 
-An experimental macOS desktop sender for an **already running Eyepiece receiver**. Tested on Apple Silicon with DJI Goggles 3 at 1920 × 1080 and 70 fps. The sender can fall back to 60 or 30 fps.
+An experimental macOS desktop sender for an **already running Eyepiece receiver**. Tested on Apple Silicon with DJI Goggles 3 at 1920 × 1080 and 70 fps. The launcher defaults to 60 fps and 20 Mbit/s. It can fall back to lower capture rates.
 
 ## Requirements and use
 
@@ -9,7 +9,7 @@ An experimental macOS desktop sender for an **already running Eyepiece receiver*
 3. Grant Screen Recording permission to the Terminal app in macOS System Settings, then restart Terminal if prompted.
 4. Open `Goggles-3-Stream.command` from the repository folder. Press **Ctrl+C** in its Terminal window to stop. You can also launch it with `zsh ./Goggles-3-Stream.command`.
 
-Edit `Goggles-3-Einstellungen.txt` and restart the sender to change the overlay. Set `SHOW_FPS=1` to show the measured receiver FPS in the lower left or `SHOW_FPS=0` to hide it.
+Edit `Goggles-3-Einstellungen.txt` and restart the sender to apply changes. Set `FPS` (30, 50, 60 or 70) and `MBIT` (1–100) to tune the stream. Set `SHOW_FPS=1` to show the measured receiver FPS in the lower left or `SHOW_FPS=0` to hide it.
 
 For an offline test, run `python3 eyepiece-pc/selftest.py --source test --frames 120 --fps 60`. This uses a local test receiver and does not need the goggles.
 

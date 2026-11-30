@@ -1,3 +1,7 @@
-# 1 = FPS unten links anzeigen
-# 0 = FPS ausblenden
+# Nach Änderungen den Stream neu starten.
+# FPS: 30, 50, 60 oder 70
+FPS=60
+# Bitrate in Mbit/s
+MBIT=20
+# 1 zeigt die gemessenen FPS, 0 blendet sie aus.
 SHOW_FPS=1

@@ -158,7 +158,13 @@ def encoder_command(ffmpeg, source, fps, mbit, display, keyframe_s, frames=0,
                     f':textfile={fps_overlay}:reload={fps}:expansion=none'
                     ':fontsize=22:fontcolor=white@0.80:shadowcolor=black@0.85'
                     ':shadowx=1:shadowy=1:x=24:y=h-th-20')
-    cmd += ['-r', str(fps), '-fps_mode', 'cfr', '-an'] + _encoder_args(encoder, fps, mbit, keyframe_s)
+    if source == 'desktop' and capture == 'avfoundation':
+        # A stall can leave a gap in capture timestamps. CFR fills that gap with
+        # duplicates and sends them in a burst once capture resumes.
+        cmd += ['-fps_mode', 'vfr']
+    else:
+        cmd += ['-r', str(fps), '-fps_mode', 'cfr']
+    cmd += ['-an'] + _encoder_args(encoder, fps, mbit, keyframe_s)
     cmd += ['-flush_packets', '1']
     if frames:
         cmd += ['-frames:v', str(frames)]
@@ -342,6 +348,8 @@ def session(args, ffmpeg, capture, encoder, fps):
         last = t0
         last_shown = 0
         confirmed = False
+        last_display_progress = t0
+        displayed = 0
         while not stop.is_set():
             if capture == 'avfoundation' and not select.select(
                     [proc.stdout], [], [], CAPTURE_IDLE_SECONDS)[0]:
@@ -361,6 +369,13 @@ def session(args, ffmpeg, capture, encoder, fps):
             if not confirmed and stats['shown'] >= 30:
                 confirmed = True
                 args.on_picture(capture, encoder, fps, stats)
+            if stats['shown'] != displayed:
+                displayed = stats['shown']
+                last_display_progress = now
+            elif confirmed and now - last_display_progress >= CAPTURE_IDLE_SECONDS:
+                result['reason'] = 'display_stalled'
+                result['err'] = 'the receiver stopped confirming displayed frames'
+                break
             if not confirmed and now - t0 > args.blind_seconds and stats['sent'] > fps * 3:
                 result['reason'] = 'blind'
                 break
@@ -399,7 +414,7 @@ def session(args, ffmpeg, capture, encoder, fps):
             pass
     result['shown'], result['sent'] = stats['shown'], stats['sent']
     result['goggles_log'] = stats['goggles_log'][-12:]
-    if stats['lost'] and result['reason'] != 'blind':
+    if stats['lost'] and result['reason'] not in ('blind', 'display_stalled'):
         result['reason'] = 'lost'
     return result
 
@@ -437,10 +452,10 @@ def run(args, log=print):
                 for line in r['goggles_log'][-4:]:
                     log('  [goggles] ' + line)
                 break
-            if r['reason'] == 'capture_stalled':
+            if r['reason'] in ('capture_stalled', 'display_stalled'):
                 last_capture_error = r['err']
                 quick_fails += 1
-                log('Screen capture stalled (%s).' % last_capture_error)
+                log('Video stream stalled (%s).' % last_capture_error)
                 if quick_fails >= 2:
                     log('Trying the next capture settings.')
                     break
