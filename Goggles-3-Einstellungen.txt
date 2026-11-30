@@ -1,0 +1,15 @@
+# Einstellungen für Goggles 3 · Mac-Komplettstarter
+# Nach dem Ändern die Startdatei neu starten.
+
+# fenster = gewähltes Mac-Fenster (ScreenCaptureKit,Codex' neuer Pfad)
+# bildschirm = ganzer Mac-Bildschirm (AVFoundation)
+MODUS=fenster
+
+# Bildrate: 30, 50, 60, 70 oder 90
+FPS=60
+
+# Bitrate in Mbit/s (1 bis 60)
+MBIT=20
+
+# 1 = gemessene Empfänger-FPS unten links im Bild anzeigen, 0 = aus
+SHOW_FPS=0

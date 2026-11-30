@@ -84,6 +84,15 @@ class SenderTests(unittest.TestCase):
         self.assertEqual(eyepiece_pc.fps_options('avfoundation', 100), [70, 60, 30])
         self.assertEqual(eyepiece_pc.fps_options('ddagrab', 100), [100])
 
+    def test_launcher_forwards_native_window_args(self):
+        """The one-file starter's --capture/--opentrack-port options survive forwarding."""
+        import shramko_goggles_link as launcher
+        argv = ['--capture', 'nativewindow', '--fps', '90', '--opentrack-port', '0',
+                '--fps-overlay', '--unknown', 'x']
+        self.assertEqual(launcher.forward_stream_args(argv),
+                         ['--capture', 'nativewindow', '--fps', '90', '--opentrack-port', '0',
+                          '--fps-overlay'])
+
     @unittest.skipUnless(sys.platform == 'darwin', 'macOS only')
     def test_mac_defaults(self):
         self.assertEqual(eyepiece_pc.CAPTURES, ['avfoundation', 'screencapturekit', 'nativewindow'])
