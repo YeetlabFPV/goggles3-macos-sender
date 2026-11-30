@@ -27,4 +27,10 @@ python3 scripts/make_noinstall.py \
   "$root/dist/Goggles-3-Stream" \
   "$root/outputs/Goggles-3-Stream-Komplett.command"
 
-ls -lh "$root/outputs/Goggles-3-Stream-Komplett.command"
+# A ZIP keeps the executable bit, which a direct browser download of the
+# .command often strips (macOS then says "no access rights").
+/usr/bin/zip -q -j -FS \
+  "$root/outputs/Goggles-3-Stream-Komplett.zip" \
+  "$root/outputs/Goggles-3-Stream-Komplett.command"
+
+ls -lh "$root/outputs/Goggles-3-Stream-Komplett.command" "$root/outputs/Goggles-3-Stream-Komplett.zip"

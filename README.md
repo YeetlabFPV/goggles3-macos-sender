@@ -11,8 +11,11 @@ Mac-Bildschirm → **DJI Goggles 3** über USB. Eine Startdatei erledigt alles:
 
 ## Starten – die Komplettdatei
 
-**`Goggles-3-Stream-Komplett.command` (~37 MB) ist die Datei zum Versenden.** Sie enthält bereits Python 3, PyUSB, libusb, ffmpeg, adb, den Sender und den Eyepiece-Empfänger für die Brille. Freunde müssen **nichts installieren**: Datei herunterladen, doppelklicken, Brille per Datenkabel anschließen. Beim ersten Start entpackt sie sich selbst nach `~/Library/Application Support/Goggles3Komplett/app`. Die Einstellungen liegen daneben und bleiben beim Aktualisieren erhalten.
+**Am einfachsten zum Versenden: `Goggles-3-Stream-Komplett.zip` (~28 MB).** Enthalten ist `Goggles-3-Stream-Komplett.command` mit korrekt gesetztem Ausführungsrecht. Nach dem Entpacken (Archive Utility ist eingebaut) einfach doppelklicken.
 
+Die `.command` enthält bereits Python 3, PyUSB, libusb, ffmpeg, adb, den Sender und den Eyepiece-Empfänger für die Brille. Freunde müssen **nichts installieren**: Brille per Datenkabel anschließen, Datei starten. Beim ersten Start entpackt sie sich selbst nach `~/Library/Application Support/Goggles3Komplett/app`. Die Einstellungen liegen daneben und bleiben beim Aktualisieren erhalten.
+
+- **Meldung „keine Zugriffsrechte" nach direktem Browser-Download der `.command`:** Browser entfernen oft das Ausführungsrecht. Dann einmal im Terminal `chmod +x ~/Downloads/Goggles-3-Stream-Komplett.command` eingeben — oder einfach das ZIP benutzen.
 - macOS weist heruntergeladene Dateien zunächst als „quarantiniert" aus. Falls der Doppelklick blockiert wird: in Finder auf die Datei **Rechtsklick → Öffnen** (einmalig bestätigen). Alternativ im Terminal `xattr -d com.apple.quarantine ~/Downloads/Goggles-3-Stream-Komplett.command`.
 - Die **Bildschirmaufnahme-Berechtigung** muss einmalig erteilt werden: **Systemeinstellungen → Datenschutz & Sicherheit → Bildschirmaufnahme** für das Terminal aktivieren und danach neu starten. Das ist keine Installation, sondern eine macOS-Sicherheitsabfrage.
 - Die Komplettdatei ist für **Apple Silicon (M1/M2/M3/M4)** gebaut. Für Intel-Macs ist der Build derzeit nicht enthalten.

@@ -6,7 +6,7 @@ Version 1.2.0 can be run from source on macOS 12+. The goggles side is unchanged
 
 ## 0. Komplettdatei ohne Installation
 
-`outputs/Goggles-3-Stream-Komplett.command` (~37 MB, Apple Silicon) enthält Python 3, PyUSB, libusb, ffmpeg, adb, den Sender und den Empfänger für die Brille. Freunde brauchen nur diese Datei und ein Datenkabel; es wird nichts installiert. Beim ersten Start entpackt sie sich nach `~/Library/Application Support/Goggles3Komplett/app`. Die Bildschirmaufnahme-Berechtigung für das Terminal muss trotzdem einmal erteilt werden (siehe Abschnitt 2). Bei Quarantäne: Rechtsklick → Öffnen oder `xattr -d com.apple.quarantine <Datei>`.
+`outputs/Goggles-3-Stream-Komplett.zip` (~28 MB, Apple Silicon) enthält `Goggles-3-Stream-Komplett.command` mit korrektem Ausführungsrecht. Nach dem Entpacken mit dem eingebauten Archive Utility reicht ein Doppelklick; es wird nichts installiert. Die `.command` enthält Python 3, PyUSB, libusb, ffmpeg, adb, den Sender und den Empfänger für die Brille. Beim ersten Start entpackt sie sich nach `~/Library/Application Support/Goggles3Komplett/app`. Die Bildschirmaufnahme-Berechtigung für das Terminal muss trotzdem einmal erteilt werden (siehe Abschnitt 2). Bei Quarantäne: Rechtsklick → Öffnen oder `xattr -d com.apple.quarantine <Datei>`. Wurde die `.command` direkt per Browser geladen und meldet „keine Zugriffsrechte", hilft `chmod +x <Datei>`.
 
 Build der Datei: `bash scripts/build_macos_bundle.sh` (PyInstaller; ffmpeg/adb/libusb liegen lokal in `work/macos-tools/`). Der Build ist mit `env -i HOME=<leer> PATH=/usr/bin:/bin` getestet: `--selfcheck` PASS und Live-Stream mit `READY`.
 
