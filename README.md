@@ -31,8 +31,8 @@ Zum Beenden: **Ctrl+C** im Terminalfenster. Die Brille bleibt nach dem Beenden i
 | Wert | Bedeutung |
 | --- | --- |
 | `MODUS` | `fenster` = ausgewähltes Fenster (Standard, Codex' neuer Pfad); `bildschirm` = ganzer Mac-Bildschirm |
-| `FPS` | 30, 50, 60, 70 oder 90 (Standard 60) |
-| `MBIT` | Bitrate 1–60 Mbit/s (Standard 20) |
+| `FPS` | 30, 50, 60, 70 oder 90 (Standard 90) |
+| `MBIT` | Bitrate 1–60 Mbit/s (Standard 30) |
 | `SHOW_FPS` | 1 = gemessene Empfänger-FPS unten links im Bild, 0 = aus (Standard 0) |
 
 Nach Ändern die Startdatei neu starten. Im Fenster-Modus erscheint nach dem Start die macOS-Fensterauswahl — dort das Spielfenster anklicken.
