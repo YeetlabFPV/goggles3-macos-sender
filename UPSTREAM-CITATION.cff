@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Shramko Goggles Link: mirror a PC screen / FPV simulator into DJI Goggles 3 over USB, with head tracking"
+abstract: "A free, open-source Windows tool that turns DJI Goggles 3 into a USB display for a PC: it captures the screen, encodes it to H.264 on an NVIDIA GPU (NVENC) and streams it over the USB cable to a receiver running in the goggles at 1080p and ~100 fps, forwarding the goggles' head tracking to opentrack, so a PC FPV simulator can be flown in the goggles. Verified live on DJI Goggles 3; the DJI Goggles Integra / Goggles 2 path is designed but not yet built."
+authors:
+  - family-names: Shramko
+    given-names: Andrii
+    email: zmei116@gmail.com
+    website: "https://www.linkedin.com/in/andrii-shramko/"
+repository-code: "https://github.com/AndriiShramko/shramko-goggles-link"
+url: "https://drony-bydgoszcz.flyreelstudio.eu/en/dji-goggles/"
+license: AGPL-3.0-or-later
+version: 1.2.0
+date-released: 2026-11-29
+keywords:
+  - dji goggles 3
+  - fpv
+  - fpv simulator
+  - head tracking
+  - screen mirroring
+  - usb video
+  - nvenc
+  - h264
+  - opentrack

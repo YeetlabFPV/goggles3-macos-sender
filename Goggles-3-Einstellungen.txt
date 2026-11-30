@@ -1,0 +1,3 @@
+# 1 = FPS unten links anzeigen
+# 0 = FPS ausblenden
+SHOW_FPS=1
