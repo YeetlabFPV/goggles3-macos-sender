@@ -1,4 +1,3 @@
-# Modified for Goggles 3 macOS Sender on 2026-11-30. See NOTICE.
 """eyepiece-pc: stream a desktop (Windows or macOS) into DJI Goggles 3.
 
 Screen capture -> H.264 1080p -> Annex-B access units -> Eyepiece protocol over TCP

@@ -1,4 +1,3 @@
-# Modified for Goggles 3 macOS Sender on 2026-11-30. See NOTICE.
 """Loopback self-test for eyepiece-pc, no goggles needed.
 
 Starts a fake Eyepiece receiver on 127.0.0.1, runs the real sender against

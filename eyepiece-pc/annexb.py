@@ -1,4 +1,3 @@
-# Modified for Goggles 3 macOS Sender on 2026-11-30. See NOTICE.
 """Split an H.264 Annex-B elementary stream into access units.
 
 The encoder is asked to emit an access unit delimiter (AUD, NAL type 9) before
