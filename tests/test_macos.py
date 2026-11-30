@@ -121,8 +121,8 @@ class SenderTests(unittest.TestCase):
         self.assertEqual(cmd[cmd.index('-capture_cursor') + 1], '1')
         self.assertEqual(cmd[cmd.index('-pixel_format') + 1], 'nv12')
         self.assertIn('2:none', cmd)
-        self.assertEqual(cmd[cmd.index('-fps_mode') + 1], 'vfr')
-        self.assertNotIn('-r', cmd)
+        self.assertEqual(cmd[cmd.index('-fps_mode') + 1], 'cfr')
+        self.assertEqual(cmd[cmd.index('-r') + 1], '60')
         self.assertIn('scale=1920:1080', ' '.join(cmd))
 
     def test_fps_options(self):
