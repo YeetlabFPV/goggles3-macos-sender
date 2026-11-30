@@ -157,13 +157,7 @@ def encoder_command(ffmpeg, source, fps, mbit, display, keyframe_s, frames=0,
                     f':textfile={fps_overlay}:reload={fps}:expansion=none'
                     ':fontsize=22:fontcolor=white@0.80:shadowcolor=black@0.85'
                     ':shadowx=1:shadowy=1:x=24:y=h-th-20')
-    if source == 'desktop' and capture == 'avfoundation':
-        # A stall can leave a gap in capture timestamps. CFR fills that gap with
-        # duplicates and sends them in a burst once capture resumes.
-        cmd += ['-fps_mode', 'vfr']
-    else:
-        cmd += ['-r', str(fps), '-fps_mode', 'cfr']
-    cmd += ['-an'] + _encoder_args(encoder, fps, mbit, keyframe_s)
+    cmd += ['-r', str(fps), '-fps_mode', 'cfr', '-an'] + _encoder_args(encoder, fps, mbit, keyframe_s)
     cmd += ['-flush_packets', '1']
     if frames:
         cmd += ['-frames:v', str(frames)]
