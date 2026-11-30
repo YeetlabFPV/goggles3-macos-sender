@@ -31,8 +31,8 @@ To stop: press **Ctrl+C** in the terminal window. The goggles stay in service mo
 | Key | Meaning |
 | --- | --- |
 | `MODUS` | `fenster` = selected window (default, Codex' working path); `bildschirm` = whole Mac desktop |
-| `FPS` | 30, 50, 60, 70 or 90 (default 90) |
-| `MBIT` | Bitrate 1–60 Mbit/s (default 30) |
+| `FPS` | 30, 50, 60, 70 or 90 (default 70) |
+| `MBIT` | Bitrate 1–60 Mbit/s (default 20) |
 | `SHOW_FPS` | 1 = show measured receiver FPS in the bottom-left corner, 0 = off (default 0) |
 
 Restart the starter after changing settings. In window mode macOS shows a window picker after launch — click the window you want to stream.

@@ -6,10 +6,10 @@
 MODUS=fenster
 
 # Bildrate: 30, 50, 60, 70 oder 90
-FPS=90
+FPS=70
 
 # Bitrate in Mbit/s (1 bis 60)
-MBIT=30
+MBIT=20
 
 # 1 = gemessene Empfänger-FPS unten links im Bild anzeigen, 0 = aus
 SHOW_FPS=0

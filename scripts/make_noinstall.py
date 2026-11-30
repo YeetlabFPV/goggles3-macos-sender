@@ -69,7 +69,7 @@ fps=$(read_setting FPS)
 mbit=$(read_setting MBIT)
 show_fps=$(read_setting SHOW_FPS)
 modus=${modus:-fenster}
-fps=${fps:-60}
+fps=${fps:-70}
 mbit=${mbit:-20}
 show_fps=${show_fps:-0}
 
