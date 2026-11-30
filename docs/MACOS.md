@@ -4,6 +4,12 @@ Version 1.2.0 can be run from source on macOS 12+. The goggles side is unchanged
 
 **Verified live on real DJI Goggles 3 on 2026-11-30** (firmware `01.00.0800`, macOS 26.3 arm64): model/firmware handshake, temporary service mode, receiver install, and the picture on the goggles at **60 fps, ~40 Mbit/s, ~3 ms decode**. The screen is resolved by name (`Capture screen 0`), never by blindly using device index 0 — that index is the FaceTime camera.
 
+## 0. Komplettdatei ohne Installation
+
+`outputs/Goggles-3-Stream-Komplett.command` (~37 MB, Apple Silicon) enthält Python 3, PyUSB, libusb, ffmpeg, adb, den Sender und den Empfänger für die Brille. Freunde brauchen nur diese Datei und ein Datenkabel; es wird nichts installiert. Beim ersten Start entpackt sie sich nach `~/Library/Application Support/Goggles3Komplett/app`. Die Bildschirmaufnahme-Berechtigung für das Terminal muss trotzdem einmal erteilt werden (siehe Abschnitt 2). Bei Quarantäne: Rechtsklick → Öffnen oder `xattr -d com.apple.quarantine <Datei>`.
+
+Build der Datei: `bash scripts/build_macos_bundle.sh` (PyInstaller; ffmpeg/adb/libusb liegen lokal in `work/macos-tools/`). Der Build ist mit `env -i HOME=<leer> PATH=/usr/bin:/bin` getestet: `--selfcheck` PASS und Live-Stream mit `READY`.
+
 ## 1. Prerequisites
 
 With Homebrew (needs an admin password once):

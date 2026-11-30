@@ -24,6 +24,7 @@ import sys
 import time
 
 import duml
+from _paths import bundled_exe
 
 DRAIN_MS = 200
 HS_MS = 300
@@ -65,10 +66,12 @@ def libusb_backend():
         import usb.backend.libusb1
     except ImportError:
         return None
-    for path in (os.path.expanduser('~/.local/lib/libusb-1.0.dylib'),
+    for path in (bundled_exe('libusb-1.0.0.dylib'),
+                 bundled_exe('libusb-1.0.dylib'),
+                 os.path.expanduser('~/.local/lib/libusb-1.0.dylib'),
                  '/opt/homebrew/lib/libusb-1.0.dylib',
                  '/usr/local/lib/libusb-1.0.dylib'):
-        if not os.path.isfile(path):
+        if not path or not os.path.isfile(path):
             continue
         try:
             # PyUSB calls find_library(candidate_name); ignore the name and

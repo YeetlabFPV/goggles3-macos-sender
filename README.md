@@ -9,30 +9,25 @@ Mac-Bildschirm → **DJI Goggles 3** über USB. Eine Startdatei erledigt alles:
 
 `READY` erscheint erst, wenn die Brille wirklich Bilder anzeigt. Getestet auf Apple Silicon mit Goggles 3, Firmware `01.00.0800`, macOS 26.3.
 
-## Starten
+## Starten – die Komplettdatei
 
-**Variante A – nur eine Datei:** `Goggles-3-Stream-Einzeln.command` herunterladen, ausführbar machen und doppelklicken. Beim ersten Start entpackt sie Code + Empfänger nach `~/Library/Application Support/Goggles3MacSender/app`. Die Einstellungen liegen daneben in `Goggles-3-Einstellungen.txt` und bleiben beim Aktualisieren erhalten.
+**`Goggles-3-Stream-Komplett.command` (~37 MB) ist die Datei zum Versenden.** Sie enthält bereits Python 3, PyUSB, libusb, ffmpeg, adb, den Sender und den Eyepiece-Empfänger für die Brille. Freunde müssen **nichts installieren**: Datei herunterladen, doppelklicken, Brille per Datenkabel anschließen. Beim ersten Start entpackt sie sich selbst nach `~/Library/Application Support/Goggles3Komplett/app`. Die Einstellungen liegen daneben und bleiben beim Aktualisieren erhalten.
 
-**Variante B – aus dem Repository:** `git clone` und `Goggles-3-Stream.command` im Repository-Ordner doppelklicken. Hier liegen Einstellungen und Code direkt im Ordner.
-
-Zum Beenden: **Ctrl+C** im Terminalfenster.
+- macOS weist heruntergeladene Dateien zunächst als „quarantiniert" aus. Falls der Doppelklick blockiert wird: in Finder auf die Datei **Rechtsklick → Öffnen** (einmalig bestätigen). Alternativ im Terminal `xattr -d com.apple.quarantine ~/Downloads/Goggles-3-Stream-Komplett.command`.
+- Die **Bildschirmaufnahme-Berechtigung** muss einmalig erteilt werden: **Systemeinstellungen → Datenschutz & Sicherheit → Bildschirmaufnahme** für das Terminal aktivieren und danach neu starten. Das ist keine Installation, sondern eine macOS-Sicherheitsabfrage.
+- Die Komplettdatei ist für **Apple Silicon (M1/M2/M3/M4)** gebaut. Für Intel-Macs ist der Build derzeit nicht enthalten.
+- Zum Beenden: **Ctrl+C** im Terminalfenster.
 
 ```
-./Goggles-3-Stream.command --selfcheck   # Werkzeuge, USB und Empfängerdateien prüfen
-./Goggles-3-Stream.command --version
+./Goggles-3-Stream-Komplett.command --selfcheck   # alles drin? USB, Empfänger, Werkzeuge
+./Goggles-3-Stream-Komplett.command --version
 ```
 
-## Voraussetzungen auf dem Mac
+## Weitere Varianten
 
-Die App bringt den Empfänger für die Brille mit; auf dem Mac müssen einmal installiert sein:
-
-- Python 3
-- FFmpeg mit `avfoundation`, `libx264`, `drawtext` und `h264_metadata`
-- `adb` (platform-tools)
-- libusb 1.0 + PyUSB (`python3 -m pip install pyusb`)
-- Bildschirmaufnahme-Berechtigung: **Systemeinstellungen → Datenschutz & Sicherheit → Bildschirmaufnahme** für das Terminal aktivieren und danach neu starten.
-
-Ohne Homebrew funktioniert die Installation in `~/.local`; Details in [docs/MACOS.md](docs/MACOS.md). Der Starter nennt genau, was fehlt. Es wird kein USB-Treiber ausgetauscht.
+- `Goggles-3-Stream-Einzeln.command` (~350 KB) enthält nur Code + Empfänger und setzt Python 3, ffmpeg, adb und libusb auf dem Mac voraus.
+- Aus dem Repository: `git clone` und `Goggles-3-Stream.command` im Ordner doppelklicken. Hier liegen Einstellungen und Code direkt im Ordner.
+- Die Komplettdatei wird gebaut mit `bash scripts/build_macos_bundle.sh` (PyInstaller + lokal in `work/macos-tools/` bereitgestellte Binärdateien). Details in [docs/MACOS.md](docs/MACOS.md). Es wird kein USB-Treiber ausgetauscht.
 
 ## Einstellungen
 
