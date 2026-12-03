@@ -212,6 +212,12 @@ class UninstallTests(unittest.TestCase):
         self.assertNotIn('natartos_selinux.restore', tmp_rm)
         self.assertIn('eyepiece.lock', tmp_rm)
         self.assertIn('natartos_watchdog.sh', tmp_rm)
+        data_rm = next(c for c in adb.commands if c.startswith('rm -f /data/.natartos_'))
+        self.assertIn('/data/.natartos_bootcount', data_rm)
+        self.assertIn('/data/.natartos_disabled', data_rm)
+        self.assertIn('/data/.natartos_status', data_rm)
+        left_check = next(c for c in adb.commands if c.startswith('ls -d /vendor/natartos'))
+        self.assertIn('/data/.natartos_status', left_check)
 
 
 class DeploySafetyTests(unittest.TestCase):

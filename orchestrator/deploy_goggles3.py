@@ -52,6 +52,8 @@ OUR_TMP_FILES = ['eyepiece.lock', 'eyepiece.log', 'eyepiece_fb.log', 'fb_shared'
                  'natartos_watchdog.pid', 'natartos_watchdog.log', 'natartos_watchdog.state',
                  'natartos_watchdog.restore', 'natartos_watchdog.stop', 'natartos_watchdog.alive',
                  'natartos_watchdog.sh', 'natartos_selinux.restore']
+# The loader keeps its own state directly under /data. These are not in /data/local/tmp.
+OUR_DATA_FILES = ['.natartos_bootcount', '.natartos_disabled', '.natartos_status']
 RECOVERY = """\
 To bring the goggles back, in this order:
   1. Power-cycle the goggles (hold the power button, switch off, switch on).
@@ -629,6 +631,8 @@ def uninstall(adb, log=print):
         adb.shell('rm -rf /vendor/natartos')
         names = ' '.join(n for n in OUR_TMP_FILES if n != 'natartos_selinux.restore')
         adb.shell('cd %s && rm -f %s' % (TMP, names))
+        # natartos_loader.so writes these directly under /data, outside /data/local/tmp.
+        adb.shell('rm -f %s' % ' '.join('/data/' + n for n in OUR_DATA_FILES))
         adb.shell('sync')
     finally:
         log('[4/5] setting /vendor read-only...')
@@ -641,9 +645,11 @@ def uninstall(adb, log=print):
             ok = False
         elif not restore_enforcing(adb, log=log):
             ok = False
-    left = adb.shell('ls -d /vendor/natartos ' + ' '.join('%s/%s' % (TMP, n) for n in OUR_TMP_FILES)
+    left = adb.shell('ls -d /vendor/natartos '
+                     + ' '.join('%s/%s' % (TMP, n) for n in OUR_TMP_FILES)
+                     + ' ' + ' '.join('/data/' + n for n in OUR_DATA_FILES)
                      + ' 2>/dev/null')
-    left = [w for w in left.split() if w.startswith(('/vendor/natartos', TMP))]
+    left = [w for w in left.split() if w.startswith(('/vendor/natartos', TMP, '/data/.natartos'))]
     if left:
         log('Some receiver files are still on the goggles: ' + ' '.join(left))
         ok = False
