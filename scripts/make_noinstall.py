@@ -50,7 +50,7 @@ if [[ ! -f "$settings" ]]; then
 fi
 
 for arg in "$@"; do
-  if [[ "$arg" == --selfcheck || "$arg" == --version ]]; then
+  if [[ "$arg" == --selfcheck || "$arg" == --version || "$arg" == --uninstall ]]; then
     exec "$binary" "$@"
   fi
 done

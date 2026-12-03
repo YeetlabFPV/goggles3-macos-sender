@@ -18,6 +18,7 @@ Run it and it does the rest, whatever the computer looks like:
 
     python shramko_goggles_link.py            # the normal run
     python shramko_goggles_link.py --selfcheck
+    python shramko_goggles_link.py --uninstall  # remove the receiver, restore SELinux
 
 AGPL-3.0-or-later.
 """
@@ -698,6 +699,12 @@ def main():
             pass
     log_only(environment_report())
     adb = deploy.Adb(deploy.find_adb())
+    if '--uninstall' in argv:
+        say('Uninstall: connect the goggles by data cable and leave them switched on.')
+        reach_service_mode(adb, first=True)
+        if not deploy.uninstall(adb, log=say):
+            raise SystemExit(1)
+        return
     stream_args = stream_args_for(argv)
     if 'nativewindow' in stream_args:
         # Interactive one-file start: let macOS show the window picker. Tests

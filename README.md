@@ -31,6 +31,16 @@ Try **different USB cables** before anything else. Many USB-C cables are charge-
 
 To stop: press **Ctrl+C** in the terminal window. The goggles stay in service mode until they are switched off.
 
+## Uninstall
+
+The uninstaller from the original Windows version 1.3.0 is included. Connect the goggles by data cable, open Terminal in the folder and run:
+
+```sh
+./Goggles-3-Stream-Komplett.command --uninstall
+```
+
+It stops the receiver, brings DJI's own screen back, removes the receiver files from the goggles, sets `/vendor` read-only again and puts SELinux back to enforcing. Afterwards switch the goggles off and on: service mode and root only last until power-off. The Mac itself needs no driver change, so there is nothing to undo on the computer.
+
 ## Settings
 
 `Goggles-3-Einstellungen.txt` next to the starter:

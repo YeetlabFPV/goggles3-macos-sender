@@ -13,3 +13,7 @@ MBIT=20
 
 # 1 = gemessene Empfänger-FPS unten links im Bild anzeigen, 0 = aus
 SHOW_FPS=0
+
+# Deinstallieren: Brille per Datenkabel verbinden, dann im Terminal
+#   ./Goggles-3-Stream-Komplett.command --uninstall
+# Das entfernt den Empfänger aus der Brille und setzt SELinux wieder auf enforcing.

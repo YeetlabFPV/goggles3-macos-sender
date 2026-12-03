@@ -110,5 +110,231 @@ class SenderTests(unittest.TestCase):
         self.assertIn('h264_videotoolbox', eyepiece_pc.ENCODERS)
 
 
+class UninstallTests(unittest.TestCase):
+    """The macOS uninstaller ported from upstream 1.3.0, checked without goggles."""
+
+    def test_vendor_mount_accepts_both_forms(self):
+        import deploy_goggles3 as deploy
+        self.assertEqual(deploy._vendor_mount('/dev/block/sda1 on /vendor type ext4 (rw,seclabel)'),
+                         ('/dev/block/sda1', 'rw,seclabel'))
+        self.assertEqual(deploy._vendor_mount('/dev/block/sda1 /vendor ext4 ro 0 0'),
+                         ('/dev/block/sda1', 'ro'))
+
+    def test_model_gate_refuses_other_devices(self):
+        import deploy_goggles3 as deploy
+
+        class Adb:
+            def shell(self, _cmd, **_kw):
+                return 'e3t_zv901\n'
+
+        with self.assertRaises(SystemExit):
+            deploy.model_gate(Adb())
+
+    def test_restore_enforcing_writes_once(self):
+        import deploy_goggles3 as deploy
+
+        class Adb:
+            def __init__(self):
+                self.permissive = True
+                self.written = False
+                self.restore_file = True
+                self.commands = []
+
+            def shell(self, cmd, **_kw):
+                self.commands.append(cmd)
+                if 'getenforce' in cmd:
+                    return 'Permissive\n' if self.permissive else 'Enforcing\n'
+                if cmd.startswith('cat /data/local/tmp/natartos_selinux.restore'):
+                    return '0x17B6648 0x17B6649 0x01000000\n' if self.restore_file else ''
+                if cmd.startswith('rm -f /data/local/tmp/natartos_selinux.restore'):
+                    self.restore_file = False
+                    return ''
+                if cmd.startswith('busybox devmem 0x17B6649 8 0x01'):
+                    self.written = True
+                    self.permissive = False
+                    return ''
+                if cmd.startswith('busybox devmem 0x17B6648 32'):
+                    return '0x01000000\n' if self.permissive else '0x01000100\n'
+                if cmd.startswith('busybox devmem 0x17B6649 8'):
+                    return '0x01\n' if self.written else '0x00\n'
+                return ''
+
+        adb = Adb()
+        self.assertTrue(deploy.restore_enforcing(adb, log=lambda _s: None))
+        self.assertEqual(sum(c.startswith('busybox devmem 0x17B6649 8 0x01') for c in adb.commands), 1)
+        self.assertFalse(adb.restore_file)
+
+    def test_restore_enforcing_is_read_only_when_already_enforcing(self):
+        import deploy_goggles3 as deploy
+
+        class Adb:
+            def __init__(self):
+                self.commands = []
+
+            def shell(self, cmd, **_kw):
+                self.commands.append(cmd)
+                if 'getenforce' in cmd:
+                    return 'Enforcing\n'
+                return ''
+
+        adb = Adb()
+        self.assertTrue(deploy.restore_enforcing(adb, log=lambda _s: None))
+        self.assertFalse(any('0x01' in c and 'devmem' in c for c in adb.commands))
+
+    def test_uninstall_removes_files_and_restores_last(self):
+        import deploy_goggles3 as deploy
+
+        class Adb:
+            def __init__(self):
+                self.commands = []
+
+            def shell(self, cmd, **_kw):
+                self.commands.append(cmd)
+                if cmd == 'getprop ro.product.device':
+                    return 'e3t_zv902\n'
+                if cmd == 'mount':
+                    return '/dev/block/sda1 on /vendor type ext4 (rw)\n'
+                return ''
+
+        adb = Adb()
+        order = []
+        with mock.patch.object(deploy, 'stop_watchdog'), \
+                mock.patch.object(deploy, 'restore_stock_ui', return_value=True), \
+                mock.patch.object(deploy, 'vendor_readonly',
+                                  side_effect=lambda *_a, **_k: order.append('ro') or True), \
+                mock.patch.object(deploy, 'restore_enforcing',
+                                  side_effect=lambda *_a, **_k: order.append('selinux') or True):
+            self.assertTrue(deploy.uninstall(adb, log=lambda _s: None))
+        self.assertEqual(order, ['ro', 'selinux'])
+        self.assertIn('mount -o remount,rw /vendor', adb.commands)
+        self.assertIn('rm -rf /vendor/natartos', adb.commands)
+        tmp_rm = next(c for c in adb.commands if c.startswith('cd /data/local/tmp && rm -f'))
+        self.assertNotIn('natartos_selinux.restore', tmp_rm)
+        self.assertIn('eyepiece.lock', tmp_rm)
+        self.assertIn('natartos_watchdog.sh', tmp_rm)
+
+
+class DeploySafetyTests(unittest.TestCase):
+    """The install path's model gate, SELinux read-back and /vendor cleanup."""
+
+    ADDR = 0x17E6888
+
+    def _selinux_adb(self, mismatch=False):
+        import deploy_goggles3 as deploy
+
+        class Adb:
+            def __init__(self):
+                self.commands = []
+                self.word = deploy.SELINUX_ENFORCING
+                self.byte = 1
+
+            def shell(self, cmd, **_kw):
+                self.commands.append(cmd)
+                if 'getenforce' in cmd:
+                    return 'Permissive\n0\n' if self.byte == 0 else 'Enforcing\n1\n'
+                if cmd.startswith('cat /data/local/tmp/natartos_selinux.restore'):
+                    return ''
+                if cmd.startswith('busybox devmem 0x17B6648 32'):
+                    return ''
+                if cmd.startswith('busybox devmem 0x17E6888 32'):
+                    return '0x%08X\n' % self.word
+                if cmd.startswith('busybox devmem 0x17E6889 8 0x00'):
+                    if mismatch:
+                        self.byte = 0x7F
+                        self.word = 0x0100007F
+                    else:
+                        self.byte = 0
+                        self.word = deploy.SELINUX_PERMISSIVE
+                    return ''
+                if cmd.startswith('busybox devmem 0x17E6889 8'):
+                    return '0x%02X\n' % self.byte
+                return ''
+
+        return Adb()
+
+    def test_selinux_reads_before_one_write_and_reads_back(self):
+        import deploy_goggles3 as deploy
+        adb = self._selinux_adb()
+        self.assertTrue(deploy.selinux_permissive(adb, log=lambda _s: None))
+        writes = [c for c in adb.commands if c.startswith('busybox devmem 0x17E6889 8 0x00')]
+        self.assertEqual(len(writes), 1)
+        self.assertTrue(any('natartos_selinux.restore' in c and c.startswith('echo') for c in adb.commands))
+
+    def test_selinux_read_back_mismatch_aborts_without_second_write(self):
+        import deploy_goggles3 as deploy
+        adb = self._selinux_adb(mismatch=True)
+        with self.assertRaises(deploy.SelinuxWriteMismatch):
+            deploy.selinux_permissive(adb, log=lambda _s: None)
+        writes = [c for c in adb.commands if c.startswith('busybox devmem 0x17E6889 8 0x00')]
+        self.assertEqual(len(writes), 1)
+        self.assertIn('rm -f /data/local/tmp/natartos_selinux.restore', adb.commands)
+
+    def test_deploy_refuses_other_model_before_any_write(self):
+        import deploy_goggles3 as deploy
+
+        class Adb:
+            def __init__(self):
+                self.commands = []
+
+            def shell(self, cmd, **_kw):
+                self.commands.append(cmd)
+                return 'e3t_zv901\n' if cmd == 'getprop ro.product.device' else ''
+
+        adb = Adb()
+        with self.assertRaises(SystemExit):
+            deploy.deploy(adb, log=lambda _s: None)
+        self.assertFalse(any('remount,rw' in c or 'devmem' in c for c in adb.commands))
+
+    def test_deploy_remounts_vendor_ro_and_cleans_up_on_push_failure(self):
+        import deploy_goggles3 as deploy
+
+        class Adb:
+            def __init__(self):
+                self.shell = mock.Mock(return_value='')
+                self.push = mock.Mock(side_effect=RuntimeError('push failed'))
+                self.forward = mock.Mock()
+
+        adb = Adb()
+        with mock.patch.object(deploy, 'model_gate'), \
+                mock.patch.object(deploy, 'vendor_gate'), \
+                mock.patch.object(deploy, 'selinux_permissive', return_value=True), \
+                mock.patch.object(deploy, 'restore_stock_ui', return_value=True) as stock, \
+                mock.patch.object(deploy, 'vendor_readonly', return_value=True) as ro, \
+                mock.patch.object(deploy, 'restore_enforcing', return_value=True) as enforcing:
+            with self.assertRaises(RuntimeError):
+                deploy.deploy(adb, log=lambda _s: None)
+        self.assertGreaterEqual(ro.call_count, 2)      # inner finally + failed-deploy cleanup
+        stock.assert_called()
+        enforcing.assert_called()
+
+    def test_restore_enforcing_handles_cache_lag(self):
+        import deploy_goggles3 as deploy
+
+        class Adb:
+            def __init__(self):
+                self.commands = []
+                self.byte = 0
+
+            def shell(self, cmd, **_kw):
+                self.commands.append(cmd)
+                if 'getenforce' in cmd:
+                    return 'Enforcing\n1\n'          # kernel cache still says enforcing
+                if cmd.startswith('cat /data/local/tmp/natartos_selinux.restore'):
+                    return '0x17E6888 0x17E6889 0x01000000\n'
+                if cmd.startswith('busybox devmem 0x17E6888 32'):
+                    return '0x01000000\n' if self.byte == 0 else '0x01000100\n'
+                if cmd.startswith('busybox devmem 0x17E6889 8 0x01'):
+                    self.byte = 1
+                    return ''
+                if cmd.startswith('busybox devmem 0x17E6889 8'):
+                    return '0x%02X\n' % self.byte
+                return ''
+
+        adb = Adb()
+        self.assertTrue(deploy.restore_enforcing(adb, log=lambda _s: None))
+        self.assertEqual(adb.byte, 1)
+        self.assertEqual(sum(c.startswith('busybox devmem 0x17E6889 8 0x01') for c in adb.commands), 1)
+
+
 if __name__ == '__main__':
     unittest.main()
